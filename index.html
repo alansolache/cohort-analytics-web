@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
-<meta name="app-build" content="2026-12-07-year-averages">
+<meta name="app-build" content="2026-12-07-avg-label-fix">
 <title>Stori · Cohort Analytics</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="apple-touch-icon" href="assets/favicon.png">
@@ -244,8 +244,8 @@ input[type=color]{padding:2px;height:30px;cursor:pointer;}
         <label><input type="checkbox" id="showYearAvg"> Year averages</label>
       </div>
       <div class="field" id="yearAvgOpts" style="margin-top:8px;display:none;">
-        <span class="field-label">Compare years ago</span>
-        <input type="number" id="avgYearsAgo" value="1" min="1" max="10" step="1" title="Lookback for Average (XY Ago)">
+        <span class="field-label">Compare years ago (0 = Average only)</span>
+        <input type="number" id="avgYearsAgo" value="1" min="0" max="10" step="1" title="0 = only Average; 1+ = also Average (XY Ago)">
       </div>
       <div class="field" style="margin-top:8px;">
         <span class="field-label">Legend style</span>
@@ -1243,16 +1243,19 @@ function buildYearAverageDatasets(labels) {
   const refYear = refYearForAverages();
   if (refYear == null) return [];
   const agoRaw = parseInt(document.getElementById('avgYearsAgo')?.value, 10);
-  const yearsAgo = Number.isFinite(agoRaw) && agoRaw >= 1 ? Math.min(10, agoRaw) : 1;
+  const yearsAgo = Number.isFinite(agoRaw) ? Math.max(0, Math.min(10, agoRaw)) : 1;
   const out = [];
 
-  const agoData = meanCurveForYear(refYear - yearsAgo, labels);
-  if (agoData) {
-    out.push(makeAvgDataset(
-      `Average (${yearsAgo}Y Ago)`,
-      agoData,
-      AVG_COLORS.ago,
-    ));
+  // 0 → Average only (no comparison line)
+  if (yearsAgo > 0) {
+    const agoData = meanCurveForYear(refYear - yearsAgo, labels);
+    if (agoData) {
+      out.push(makeAvgDataset(
+        `Average (${yearsAgo}Y Ago)`,
+        agoData,
+        AVG_COLORS.ago,
+      ));
+    }
   }
 
   const curData = meanCurveForYear(refYear, labels);
@@ -1278,6 +1281,8 @@ const endLabelPlugin = {
     if (S.view !== 'cohort') return;
     const { ctx, chartArea } = chart;
     if (!chartArea) return;
+    const gradientOn = document.getElementById('showLegend')?.checked
+      && document.getElementById('legendStyle')?.value === 'gradient';
 
     const ends = [];
     chart.data.datasets.forEach((ds, di) => {
@@ -1290,7 +1295,7 @@ const endLabelPlugin = {
       const pt = meta.data[li];
       if (!pt || pt.skip) return;
       const color = typeof ds.borderColor === 'string' ? ds.borderColor : '#003A40';
-      ends.push({ x: pt.x, y: pt.y, val: ds.data[li], color });
+      ends.push({ x: pt.x, y: pt.y, val: ds.data[li], color, isAvg: !!ds._isAvg });
     });
     if (!ends.length) return;
 
@@ -1309,17 +1314,21 @@ const endLabelPlugin = {
     ctx.save();
     ctx.font = '700 16px Inter, sans-serif';
     ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
     for (const e of ends) {
       const label = fmtValue(e.val);
-      const xText = Math.min(e.x + 10, chartArea.right - 4);
+      // Keep avg / gradient-edge labels inside the plot so they don't sit under the legend bar
+      const inside = e.isAvg || gradientOn;
+      ctx.textAlign = inside ? 'right' : 'left';
+      const xText = inside
+        ? Math.min(e.x - 10, chartArea.right - 10)
+        : Math.min(e.x + 10, chartArea.right - 4);
       ctx.fillStyle = e.color;
       if (Math.abs(e.yText - e.y) > 2) {
         ctx.strokeStyle = e.color;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(e.x + 4, e.y);
-        ctx.lineTo(xText - 2, e.yText);
+        ctx.moveTo(inside ? e.x - 4 : e.x + 4, e.y);
+        ctx.lineTo(inside ? xText + 2 : xText - 2, e.yText);
         ctx.stroke();
       }
       ctx.fillText(label, xText, e.yText);
