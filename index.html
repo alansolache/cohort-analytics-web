@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
-<meta name="app-build" content="2026-12-07-avg-label-fix">
+<meta name="app-build" content="2026-12-07-avg-legend-value">
 <title>Stori · Cohort Analytics</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="apple-touch-icon" href="assets/favicon.png">
@@ -1217,8 +1217,13 @@ function meanCurveForYear(year, labels) {
 function makeAvgDataset(label, data, color) {
   const last = lastValidIndex(data);
   const radii = data.map((_, idx) => (idx === last ? 5 : 0));
+  const val = last >= 0 ? data[last] : null;
+  // Value lives in the legend (left), not at the line end — avoids covering the gradient
+  const named = val !== null && val !== undefined && !Number.isNaN(val)
+    ? `${label}  ${fmtValue(val)}`
+    : label;
   return {
-    label,
+    label: named,
     data,
     borderColor: color,
     backgroundColor: color,
@@ -1287,7 +1292,9 @@ const endLabelPlugin = {
     const ends = [];
     chart.data.datasets.forEach((ds, di) => {
       if (!chart.isDatasetVisible(di)) return;
-      if (!showAll && !ds._isAvg) return;
+      // Average values are shown in the left legend — never at the right edge
+      if (ds._isAvg) return;
+      if (!showAll) return;
       const meta = chart.getDatasetMeta(di);
       if (!meta || !meta.data || !meta.data.length) return;
       const li = lastValidIndex(ds.data);
@@ -1295,7 +1302,7 @@ const endLabelPlugin = {
       const pt = meta.data[li];
       if (!pt || pt.skip) return;
       const color = typeof ds.borderColor === 'string' ? ds.borderColor : '#003A40';
-      ends.push({ x: pt.x, y: pt.y, val: ds.data[li], color, isAvg: !!ds._isAvg });
+      ends.push({ x: pt.x, y: pt.y, val: ds.data[li], color });
     });
     if (!ends.length) return;
 
@@ -1316,8 +1323,7 @@ const endLabelPlugin = {
     ctx.textBaseline = 'middle';
     for (const e of ends) {
       const label = fmtValue(e.val);
-      // Keep avg / gradient-edge labels inside the plot so they don't sit under the legend bar
-      const inside = e.isAvg || gradientOn;
+      const inside = gradientOn;
       ctx.textAlign = inside ? 'right' : 'left';
       const xText = inside
         ? Math.min(e.x - 10, chartArea.right - 10)
