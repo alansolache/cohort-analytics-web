@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
-<meta name="app-build" content="2026-12-07-avg-legend-value">
+<meta name="app-build" content="2026-12-07-slide-fonts">
 <title>Stori · Cohort Analytics</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="apple-touch-icon" href="assets/favicon.png">
@@ -1307,7 +1307,7 @@ const endLabelPlugin = {
     if (!ends.length) return;
 
     ends.sort((a, b) => a.y - b.y);
-    const minGap = 18;
+    const minGap = 22;
     const placed = [];
     for (const e of ends) {
       let yText = e.y;
@@ -1319,7 +1319,7 @@ const endLabelPlugin = {
     }
 
     ctx.save();
-    ctx.font = '700 16px Inter, sans-serif';
+    ctx.font = '700 20px Inter, sans-serif';
     ctx.textBaseline = 'middle';
     for (const e of ends) {
       const label = fmtValue(e.val);
@@ -1408,19 +1408,19 @@ const gradientLegendPlugin = {
     const labelX = barX + barW + 8;
 
     ctx.textAlign = 'left';
-    ctx.font = '700 15px Inter, sans-serif';
+    ctx.font = '700 20px Inter, sans-serif';
     ctx.fillStyle = topColor;
     ctx.textBaseline = 'top';
     ctx.fillText(topLabel, labelX, barY);
 
-    ctx.font = '500 15px Inter, sans-serif';
+    ctx.font = '500 20px Inter, sans-serif';
     ctx.fillStyle = botColor;
     ctx.textBaseline = 'bottom';
     ctx.fillText(botLabel, labelX, barY + barH);
 
     // Optional mid labels when few series (quarters/years)
     if (labels.length >= 3 && labels.length <= 8) {
-      ctx.font = '500 12px Inter, sans-serif';
+      ctx.font = '500 16px Inter, sans-serif';
       ctx.textBaseline = 'middle';
       for (let i = 1; i < labels.length - 1; i++) {
         const t = i / (labels.length - 1); // from oldest(bottom)=0 conceptually
@@ -1454,23 +1454,23 @@ const avgLegendPlugin = {
     if (!chartArea) return;
 
     const x = chartArea.left + 8;
-    let y = chartArea.top + 10;
+    let y = chartArea.top + 12;
     ctx.save();
-    ctx.font = '600 13px Inter, sans-serif';
+    ctx.font = '600 18px Inter, sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     for (const a of avgs) {
       ctx.strokeStyle = a.color;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + 22, y);
+      ctx.lineTo(x + 26, y);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = a.color;
-      ctx.fillText(a.label, x + 28, y);
-      y += 20;
+      ctx.fillText(a.label, x + 34, y);
+      y += 26;
     }
     ctx.restore();
   },
@@ -1496,7 +1496,7 @@ function buildCfg(labels, datasets, animated) {
     title: {
       display: showAxes,
       text: yLabel,
-      font: { family: 'Inter', size: 22 },
+      font: { family: 'Inter', size: 26 },
       color: '#6B8B8E',
     },
     grid: {
@@ -1505,7 +1505,7 @@ function buildCfg(labels, datasets, animated) {
       lineWidth: 0.5,
     },
     ticks: {
-      font: { family: 'Inter', size: 20 },
+      font: { family: 'Inter', size: 24 },
       color: '#6B8B8E',
       callback: v => fmtValue(v),
     },
@@ -1515,8 +1515,8 @@ function buildCfg(labels, datasets, animated) {
   if (Number.isFinite(yMax)) yScale.max = yMax;
 
   let rightPad = 12;
-  if (showEndLabels) rightPad = Math.max(rightPad, 88);
-  if (useGradient) rightPad = Math.max(rightPad, 118);
+  if (showEndLabels) rightPad = Math.max(rightPad, 100);
+  if (useGradient) rightPad = Math.max(rightPad, 140);
   if (useMonthLegend) rightPad = Math.max(rightPad, 8);
 
   return {
@@ -1529,10 +1529,10 @@ function buildCfg(labels, datasets, animated) {
       animation: animated === false ? false : undefined,
       layout: {
         padding: {
-          top: 4,
+          top: 6,
           right: rightPad,
-          bottom: 4,
-          left: 4,
+          bottom: 6,
+          left: 6,
         },
       },
       interaction: { mode: 'index', intersect: false },
@@ -1541,22 +1541,22 @@ function buildCfg(labels, datasets, animated) {
           display: true,
           text: title,
           color: '#003A40',
-          font: { family: 'Inter', size: 30, weight: '700' },
-          padding: { bottom: 18 },
+          font: { family: 'Inter', size: 36, weight: '700' },
+          padding: { bottom: 22 },
         },
         legend: {
           display: useMonthLegend,
           position: 'right',
           labels: {
-            boxWidth: 18,
-            font: { family: 'Inter', size: 20 },
-            padding: 12,
+            boxWidth: 22,
+            font: { family: 'Inter', size: 24 },
+            padding: 14,
             color: '#1A2B2D',
           },
         },
         tooltip: {
-          titleFont: { family: 'Inter', size: 18 },
-          bodyFont: { family: 'Inter', size: 18 },
+          titleFont: { family: 'Inter', size: 22 },
+          bodyFont: { family: 'Inter', size: 22 },
           callbacks: {
             label: ctx => {
               const v = ctx.parsed.y;
@@ -1571,12 +1571,12 @@ function buildCfg(labels, datasets, animated) {
           title: {
             display: showAxes,
             text: S.view === 'cohort' ? 'Months since origination' : 'Vintage',
-            font: { family: 'Inter', size: 22 },
+            font: { family: 'Inter', size: 26 },
             color: '#6B8B8E',
           },
           grid: { display: false },
           ticks: {
-            font: { family: 'Inter', size: 20 },
+            font: { family: 'Inter', size: 24 },
             color: '#6B8B8E',
             maxTicksLimit: labels.length > 24 ? 16 : 24,
           },
