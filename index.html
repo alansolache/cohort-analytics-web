@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
-<meta name="app-build" content="2026-12-07-slide-fonts">
+<meta name="app-build" content="2026-12-07-avg-legend-24">
 <title>Stori · Cohort Analytics</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="apple-touch-icon" href="assets/favicon.png">
@@ -1453,24 +1453,24 @@ const avgLegendPlugin = {
     const { ctx, chartArea } = chart;
     if (!chartArea) return;
 
-    const x = chartArea.left + 8;
-    let y = chartArea.top + 12;
+    const x = chartArea.left + 10;
+    let y = chartArea.top + 16;
     ctx.save();
-    ctx.font = '600 18px Inter, sans-serif';
+    ctx.font = '700 24px Inter, sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     for (const a of avgs) {
       ctx.strokeStyle = a.color;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([8, 5]);
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + 26, y);
+      ctx.lineTo(x + 32, y);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = a.color;
-      ctx.fillText(a.label, x + 34, y);
-      y += 26;
+      ctx.fillText(a.label, x + 42, y);
+      y += 32;
     }
     ctx.restore();
   },
