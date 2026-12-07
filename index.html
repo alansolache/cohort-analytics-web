@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
-<meta name="app-build" content="2026-09-15-quarterly-paste">
+<meta name="app-build" content="2026-12-07-year-averages">
 <title>Stori · Cohort Analytics</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="apple-touch-icon" href="assets/favicon.png">
@@ -241,6 +241,11 @@ input[type=color]{padding:2px;height:30px;cursor:pointer;}
         <label><input type="checkbox" id="showEndDots" checked> End dots</label>
         <label><input type="checkbox" id="showEndLabels"> End labels</label>
         <label><input type="checkbox" id="showPoints"> Show all points</label>
+        <label><input type="checkbox" id="showYearAvg"> Year averages</label>
+      </div>
+      <div class="field" id="yearAvgOpts" style="margin-top:8px;display:none;">
+        <span class="field-label">Compare years ago</span>
+        <input type="number" id="avgYearsAgo" value="1" min="1" max="10" step="1" title="Lookback for Average (XY Ago)">
       </div>
       <div class="field" style="margin-top:8px;">
         <span class="field-label">Legend style</span>
@@ -1088,17 +1093,25 @@ document.querySelectorAll('.ctype').forEach(btn => btn.addEventListener('click',
   draw();
 }));
 
-['fmtSel', 'showLegend', 'showAxes', 'showGrid', 'showPoints', 'showEndDots', 'showEndLabels', 'legendStyle', 'yLabel', 'yMin', 'yMax', 'xMin', 'xMax', 'trimLife', 'makeCumul'].forEach(id => {
+function syncYearAvgOpts() {
+  const on = document.getElementById('showYearAvg')?.checked;
+  const opts = document.getElementById('yearAvgOpts');
+  if (opts) opts.style.display = on ? 'flex' : 'none';
+}
+syncYearAvgOpts();
+
+['fmtSel', 'showLegend', 'showAxes', 'showGrid', 'showPoints', 'showEndDots', 'showEndLabels', 'showYearAvg', 'avgYearsAgo', 'legendStyle', 'yLabel', 'yMin', 'yMax', 'xMin', 'xMax', 'trimLife', 'makeCumul'].forEach(id => {
   document.getElementById(id).addEventListener('change', () => {
     if (id === 'trimLife' || id === 'makeCumul') updateMOB();
     if (id === 'makeCumul') {
       const hint = document.getElementById('cumulHint');
       if (hint) hint.style.display = document.getElementById('makeCumul').checked ? 'block' : 'none';
     }
+    if (id === 'showYearAvg') syncYearAvgOpts();
     draw();
   });
   document.getElementById(id).addEventListener('input', () => {
-    if (id === 'yLabel' || id === 'yMin' || id === 'yMax' || id === 'xMin' || id === 'xMax') draw();
+    if (id === 'yLabel' || id === 'yMin' || id === 'yMax' || id === 'xMin' || id === 'xMax' || id === 'avgYearsAgo') draw();
   });
 });
 
@@ -1171,6 +1184,84 @@ function labelFor(key) {
   return `${MN[mo - 1]}-${String(yr).slice(2)}`;
 }
 
+const AVG_COLORS = {
+  current: '#22C55E',
+  ago: '#7DD3FC',
+};
+
+function refYearForAverages() {
+  if (S.years && S.years.size) return Math.max(...S.years);
+  const all = metricCohorts(false);
+  if (!all.length) return null;
+  return Math.max(...all.map(([c]) => Math.floor(parseInt(c, 10) / 100)));
+}
+
+function scalarAvgForYear(year) {
+  if (year == null || !Number.isFinite(year)) return null;
+  const list = metricCohorts(false)
+    .filter(([c]) => Math.floor(parseInt(c, 10) / 100) === year);
+  if (!list.length) return null;
+  // Pool the year's cohorts, then take the mean level → horizontal reference
+  const avg = stripTail(avgVals(list));
+  const vals = avg.filter(v => v !== null && v !== undefined && !Number.isNaN(v));
+  if (!vals.length) return null;
+  return vals.reduce((a, b) => a + b, 0) / vals.length;
+}
+
+function meanCurveForYear(year, labels) {
+  const scalar = scalarAvgForYear(year);
+  if (scalar == null || !labels.length) return null;
+  return labels.map(() => scalar);
+}
+
+function makeAvgDataset(label, data, color) {
+  const last = lastValidIndex(data);
+  const radii = data.map((_, idx) => (idx === last ? 5 : 0));
+  return {
+    label,
+    data,
+    borderColor: color,
+    backgroundColor: color,
+    borderWidth: 2.4,
+    borderDash: [7, 5],
+    pointRadius: radii,
+    pointHoverRadius: 7,
+    pointBackgroundColor: color,
+    pointBorderColor: color,
+    pointBorderWidth: 0,
+    fill: false,
+    tension: 0.15,
+    spanGaps: true,
+    _isAvg: true,
+    order: -1,
+  };
+}
+
+function buildYearAverageDatasets(labels) {
+  if (!document.getElementById('showYearAvg')?.checked) return [];
+  if (S.view !== 'cohort') return [];
+  const refYear = refYearForAverages();
+  if (refYear == null) return [];
+  const agoRaw = parseInt(document.getElementById('avgYearsAgo')?.value, 10);
+  const yearsAgo = Number.isFinite(agoRaw) && agoRaw >= 1 ? Math.min(10, agoRaw) : 1;
+  const out = [];
+
+  const agoData = meanCurveForYear(refYear - yearsAgo, labels);
+  if (agoData) {
+    out.push(makeAvgDataset(
+      `Average (${yearsAgo}Y Ago)`,
+      agoData,
+      AVG_COLORS.ago,
+    ));
+  }
+
+  const curData = meanCurveForYear(refYear, labels);
+  if (curData) {
+    out.push(makeAvgDataset('Average', curData, AVG_COLORS.current));
+  }
+  return out;
+}
+
 function lastValidIndex(data) {
   for (let i = data.length - 1; i >= 0; i--) {
     const v = data[i];
@@ -1183,7 +1274,7 @@ const endLabelPlugin = {
   id: 'endLabels',
   afterDatasetsDraw(chart) {
     const el = document.getElementById('showEndLabels');
-    if (!el || !el.checked) return;
+    const showAll = el && el.checked;
     if (S.view !== 'cohort') return;
     const { ctx, chartArea } = chart;
     if (!chartArea) return;
@@ -1191,6 +1282,7 @@ const endLabelPlugin = {
     const ends = [];
     chart.data.datasets.forEach((ds, di) => {
       if (!chart.isDatasetVisible(di)) return;
+      if (!showAll && !ds._isAvg) return;
       const meta = chart.getDatasetMeta(di);
       if (!meta || !meta.data || !meta.data.length) return;
       const li = lastValidIndex(ds.data);
@@ -1248,6 +1340,7 @@ const gradientLegendPlugin = {
     const colors = [];
     chart.data.datasets.forEach((ds, di) => {
       if (!chart.isDatasetVisible(di)) return;
+      if (ds._isAvg) return;
       if (typeof ds.borderColor !== 'string') return;
       labels.push(ds.label);
       colors.push(ds.borderColor);
@@ -1326,6 +1419,48 @@ const gradientLegendPlugin = {
   },
 };
 
+const avgLegendPlugin = {
+  id: 'avgLegend',
+  afterDraw(chart) {
+    const show = document.getElementById('showLegend')?.checked;
+    const style = document.getElementById('legendStyle')?.value;
+    if (!show || style !== 'gradient') return;
+    if (S.view !== 'cohort') return;
+
+    const avgs = [];
+    chart.data.datasets.forEach((ds, di) => {
+      if (!ds._isAvg || !chart.isDatasetVisible(di)) return;
+      if (typeof ds.borderColor !== 'string') return;
+      avgs.push({ label: ds.label, color: ds.borderColor });
+    });
+    if (!avgs.length) return;
+
+    const { ctx, chartArea } = chart;
+    if (!chartArea) return;
+
+    const x = chartArea.left + 8;
+    let y = chartArea.top + 10;
+    ctx.save();
+    ctx.font = '600 13px Inter, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    for (const a of avgs) {
+      ctx.strokeStyle = a.color;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 22, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = a.color;
+      ctx.fillText(a.label, x + 28, y);
+      y += 20;
+    }
+    ctx.restore();
+  },
+};
+
 function buildCfg(labels, datasets, animated) {
   const type = S.ctype === 'bar' ? 'bar' : (S.ctype === 'scatter' ? 'scatter' : 'line');
   const showLegend = document.getElementById('showLegend').checked;
@@ -1372,7 +1507,7 @@ function buildCfg(labels, datasets, animated) {
   return {
     type,
     data: { labels, datasets },
-    plugins: [endLabelPlugin, gradientLegendPlugin],
+    plugins: [endLabelPlugin, gradientLegendPlugin, avgLegendPlugin],
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -1516,6 +1651,8 @@ function computeData() {
         spanGaps: true,
       };
     });
+    const avgs = buildYearAverageDatasets(labels);
+    if (avgs.length) datasets = [...avgs, ...datasets];
   } else {
     labels = groups.map(({ key }) => labelFor(key));
     const vals = groups.map(({ list }) => {
