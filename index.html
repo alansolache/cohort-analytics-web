@@ -1162,6 +1162,8 @@ function groupCohorts(cohorts) {
 
 function labelFor(key) {
   if (/^\d{4}$/.test(key)) return key;
+  const qm = String(key).match(/^(\d{4})Q([1-4])$/i);
+  if (qm) return `Q${qm[2]}'${qm[1].slice(2)}`;
   if (/Q/.test(key)) return key;
   const ci = parseInt(key, 10);
   const yr = Math.floor(ci / 100);
